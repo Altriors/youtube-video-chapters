@@ -1,0 +1,337 @@
+{
+  "name": "YouTube Chapter Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {
+          "inputPlaceholder": "Enter YouTube video URL.",
+          "subtitle": "Generate chapter timestamps from video captions",
+          "title": "YouTube Chapter Generator",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "253a5815-c179-4444-931b-cbf2e196aa77",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        304
+      ],
+      "webhookId": "29c1d195-dd6d-4112-a98b-5d24c2ecfbcc"
+    },
+    {
+      "parameters": {
+        "jsCode": "const url = $input.first().json.chatInput;\nconst videoId = url.match(/(?:youtube\\.com\\/watch\\?v=|youtu\\.be\\/)([^&]+)/)?.[1];\nreturn [{ json: { videoId } }];"
+      },
+      "id": "3d567825-882e-4f86-8f99-c2319381db0e",
+      "name": "Extract Video ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "get",
+        "videoId": "={{ $json.videoId }}",
+        "part": [
+          "snippet",
+          "contentDetails"
+        ],
+        "options": {}
+      },
+      "id": "055970ec-4b1b-4755-a31e-49bd09b71fed",
+      "name": "Get Video Details",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        688,
+        304
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "JByiDwieTo503TMs",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n\t\"chapters\": [\n\t\t{\"timestamp\": \"0:00\", \"title\": \"Introduction\"},\n\t\t{\"timestamp\": \"2:30\", \"title\": \"Main Topic\"}\n\t]\n}",
+        "autoFix": true
+      },
+      "id": "865c9013-029e-4719-b945-15ec029513e7",
+      "name": "Chapter Format Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1212,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const llmOutput = $input.first().json.output;\nconst chapters = llmOutput?.chapters || [];\nconst originalDescription = $('Get Video Details').item.json.snippet.description;\n\nif (!chapters || chapters.length === 0) {\n  return [{ json: { \n    description: originalDescription,\n    videoId: $('Extract Video ID').item.json.videoId,\n    title: $('Get Video Details').item.json.snippet.title,\n    categoryId: $('Get Video Details').item.json.snippet.categoryId,\n    error: 'No chapters generated - LLM output format issue'\n  } }];\n}\n\nconst chapterText = chapters.map(ch => ch.timestamp + ' ' + ch.title).join('\\n');\nconst updatedDescription = originalDescription + '\\n\\n📑 AI-Generated Chapters:\\n' + chapterText;\n\nreturn [{ json: { \n  description: updatedDescription,\n  videoId: $('Extract Video ID').item.json.videoId,\n  title: $('Get Video Details').item.json.snippet.title,\n  categoryId: $('Get Video Details').item.json.snippet.categoryId,\n  chapters: chapters\n} }];"
+      },
+      "id": "0339556e-a409-4e68-a1ca-051134642c25",
+      "name": "Format Chapters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1580,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "update",
+        "videoId": "={{ $json.videoId }}",
+        "title": "={{ $json.title }}",
+        "categoryId": "={{ $json.categoryId }}",
+        "updateFields": {
+          "description": "={{ $json.description }}"
+        }
+      },
+      "id": "04954645-1e04-42aa-9138-37563ee0f743",
+      "name": "Update Video Description",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        1804,
+        304
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "JByiDwieTo503TMs",
+          "name": "YouTube account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const formatData = $('Format Chapters').item.json;\nconst videoTitle = $('Get Video Details').item.json.snippet.title;\nconst chapters = formatData.chapters || [];\nconst updatedDescription = formatData.description;\n\nif (formatData.error) {\n  return [{ json: { \n    output: '❌ Error: ' + formatData.error + '\\n\\nPlease try again or check the workflow configuration.'\n  } }];\n}\n\nif (chapters.length === 0) {\n  return [{ json: { \n    output: '⚠️ No chapters could be generated. The AI model may not have returned valid output.\\n\\nOriginal description preserved.\\n\\nVideo: ' + videoTitle\n  } }];\n}\n\nconst chapterList = chapters.map(ch => ch.timestamp + ' - ' + ch.title).join('\\n');\n\nreturn [{ json: { \n  output: '✅ Chapters generated for: ' + videoTitle + '\\n\\n📑 Chapters:\\n' + chapterList + '\\n\\n📋 Copy the updated description below and paste it manually into your YouTube video:\\n\\n' + updatedDescription\n} }];"
+      },
+      "id": "1d21f9f3-5403-403b-9bba-646db1fa5c08",
+      "name": "Respond to Chat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2028,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { text: \"[Manual transcription required - automatic transcription removed to avoid costs. Please paste transcript here or use YouTube auto-generated captions if available]\" } }];"
+      },
+      "id": "3a72521e-ddf4-453e-bc3b-e56001e1a983",
+      "name": "Transcribe Audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "maxTokensToSample": 4096,
+          "temperature": 0.3
+        }
+      },
+      "id": "10923479-b909-4976-b1a0-92484a57fac7",
+      "name": "Groq Free Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1208,
+        736
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "Yhd8D0UpcCiGEDSl",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a YouTube chapter generator. Analyze the video description and create chapter timestamps.\n\nVideo Title: {{ $(\"Get Video Details\").item.json.snippet.title }}\n\nVideo Description:\n{{ $(\"Get Video Details\").item.json.snippet.description }}\n\nYour task: Extract or generate chapter timestamps. If the description already contains timestamps (like \"00:00 INTRO\"), extract them. Otherwise, create logical chapters based on the content.\n\nReturn your response as a JSON object with this structure:\n{\n  \"chapters\": [\n    {\"timestamp\": \"0:00\", \"title\": \"Introduction\"},\n    {\"timestamp\": \"2:30\", \"title\": \"Main Topic\"}\n  ]\n}\n\nRules:\n- Use M:SS or MM:SS format (\"0:00\", \"2:30\", \"10:45\")\n- Include at least 3 chapters\n- Return ONLY valid JSON, no extra text",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "bbaafe30-5d0f-43c0-a484-d83f30de20bd",
+      "name": "Generate Chapters",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1136,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const formatData = $('Format Chapters').item.json;\nconst videoTitle = $('Get Video Details').item.json.snippet.title;\nconst chapters = formatData.chapters || [];\nconst updatedDescription = formatData.description;\n\nif (chapters.length === 0) {\n  return [{ json: { \n    output: '⚠️ Could not generate chapters. The AI model output did not match the expected format.\\n\\nVideo: ' + videoTitle\n  } }];\n}\n\nconst chapterList = chapters.map(ch => ch.timestamp + ' - ' + ch.title).join('\\n');\n\nreturn [{ json: { \n  output: '⚠️ Chapters generated but could not auto-update (YouTube API permission required).\\n\\nVideo: ' + videoTitle + '\\n\\n📑 Generated Chapters:\\n' + chapterList + '\\n\\n📋 COPY THE DESCRIPTION BELOW and paste it manually into your YouTube video:\\n\\n' + updatedDescription\n} }];"
+      },
+      "id": "6853fac7-3e2a-4f7a-a27c-248e33adb349",
+      "name": "Handle Update Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2252,
+        304
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Video ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Video ID": {
+      "main": [
+        [
+          {
+            "node": "Get Video Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Video Details": {
+      "main": [
+        [
+          {
+            "node": "Transcribe Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chapter Format Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate Chapters",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Chapters": {
+      "main": [
+        [
+          {
+            "node": "Update Video Description",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Video Description": {
+      "main": [
+        [
+          {
+            "node": "Respond to Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe Audio": {
+      "main": [
+        [
+          {
+            "node": "Generate Chapters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Free Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Chapters",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Chapter Format Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Chapters": {
+      "main": [
+        [
+          {
+            "node": "Format Chapters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Update Error": {
+      "main": [
+        [
+          {
+            "node": "Respond to Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Chat": {
+      "main": [
+        [
+          {
+            "node": "Handle Update Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f02c42ff-3b66-4d2b-902f-45763b043617",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "03389a5c7839b60ed95957a6a6fb90fe9f6cd27919ca6427ad178ce6cd7efb05"
+  },
+  "id": "12OHsafsIs9Z99dt",
+  "tags": []
+}
