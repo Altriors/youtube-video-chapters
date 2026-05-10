@@ -1,103 +1,107 @@
-# YouTube Chapter Generator — Setup Guide
+# YouTube Chapter Generator
 
-A Python script that fetches your YouTube video's description, uses the free
-Groq AI API to generate chapter timestamps, and writes them back automatically.
+A Python script that fetches a YouTube video's title and description, uses the Groq API to generate chapter timestamps, and writes the updated description back to YouTube automatically.
 
 ---
 
-## What you need (all free)
+## Requirements
 
-| Thing | Where to get it |
+| Requirement | Source |
 |---|---|
-| Python 3.10+ | https://python.org |
-| Groq API key (free) | https://console.groq.com |
-| Google Cloud project + OAuth credentials | https://console.cloud.google.com |
+| Python 3.10 or later | https://python.org |
+| Groq API key (free tier) | https://console.groq.com |
+| Google Cloud project with OAuth2 credentials | https://console.cloud.google.com |
 
 ---
 
-## Step 1 — Install Python libraries
+## Workflow
 
-Open a terminal and run:
+```mermaid
+flowchart TD
+    A([User pastes YouTube URL]) --> B[Extract video ID]
+    B --> C[Fetch video details\nYouTube Data API v3]
+    C --> D[Generate chapter timestamps\nGroq · llama-3.3-70b-versatile]
+    D --> E[Append chapters to description]
+    E --> F[Write updated description\nYouTube Data API v3]
+    F --> G{Update successful?}
+    G -- Yes --> H([Done — description updated])
+    G -- No --> I([Output printed to terminal\nfor manual copy-paste])
+```
+
+---
+
+## Setup
+
+### Step 1 — Install dependencies
 
 ```bash
 pip install groq google-auth google-auth-oauthlib google-api-python-client
 ```
 
----
+### Step 2 — Configure your Groq API key
 
-## Step 2 — Get your free Groq API key
+Sign up at https://console.groq.com, create an API key, then either set it as an environment variable:
 
-1. Go to https://console.groq.com and sign up (free)
-2. Click **API Keys** → **Create API Key**
-3. Copy the key
-
-Open `youtube_chapter_generator.py` and replace:
-```python
-GROQ_API_KEY = "YOUR_GROQ_API_KEY_HERE"
-```
-with your actual key. Or set it as an environment variable:
 ```bash
-# Mac/Linux
+# macOS / Linux
 export GROQ_API_KEY="gsk_..."
 
 # Windows
 set GROQ_API_KEY=gsk_...
 ```
 
----
+Or open `youtube_chapter_generator.py` and replace the placeholder directly:
 
-## Step 3 — Set up YouTube API credentials
+```python
+GROQ_API_KEY = "YOUR_GROQ_API_KEY_HERE"
+```
 
-This is the most involved step but you only do it once.
+### Step 3 — Set up YouTube API credentials
 
-### 3a. Create a Google Cloud project
+This is a one-time process.
+
+**3a. Create a Google Cloud project**
 
 1. Go to https://console.cloud.google.com
-2. Click **Select a project** → **New Project** → give it any name → **Create**
+2. Click **Select a project** → **New Project**, give it any name, and click **Create**
 
-### 3b. Enable the YouTube Data API
+**3b. Enable the YouTube Data API**
 
-1. In your project, go to **APIs & Services** → **Library**
-2. Search for **YouTube Data API v3**
-3. Click it → **Enable**
+1. Go to **APIs & Services** → **Library**
+2. Search for **YouTube Data API v3** and click **Enable**
 
-### 3c. Create OAuth2 credentials
+**3c. Create OAuth2 credentials**
 
 1. Go to **APIs & Services** → **Credentials**
 2. Click **Create Credentials** → **OAuth client ID**
-3. If prompted, configure the **OAuth consent screen** first:
+3. If prompted, set up the OAuth consent screen first:
    - User type: **External**
-   - App name: anything (e.g. "Chapter Generator")
-   - Fill in your email, save and continue through all steps
-4. Back in Credentials → Create OAuth client ID:
+   - App name: any name (e.g. `Chapter Generator`)
+   - Add your email address, then save and continue through all steps
+4. Return to **Credentials** → **Create OAuth client ID**:
    - Application type: **Desktop app**
-   - Name: anything
    - Click **Create**
-5. Click **Download JSON** on the credential that was created
-6. Rename the downloaded file to **`client_secrets.json`**
-7. Place it in the **same folder** as `youtube_chapter_generator.py`
+5. Download the JSON file that is created
+6. Rename it to `client_secrets.json`
+7. Place it in the same folder as `youtube_chapter_generator.py`
 
-### 3d. Add your account as a test user
+**3d. Add yourself as a test user**
 
-Since the app is in "testing" mode:
 1. Go to **APIs & Services** → **OAuth consent screen**
 2. Scroll to **Test users** → **Add users**
-3. Add your Google/YouTube account email → **Save**
+3. Enter your Google account email and click **Save**
 
 ---
 
-## Step 4 — Run it
+## Running the script
 
 ```bash
 python youtube_chapter_generator.py
 ```
 
-1. On the first run, a browser window opens asking you to log in to Google
-   and grant permission — click **Allow**
-2. The script saves a `youtube_token.json` file so you won't need to log in again
-3. Paste your YouTube video URL when prompted
-4. Review the generated chapters
-5. Type `y` to update the description automatically, or `n` to copy-paste manually
+On the first run, a browser window will open asking you to log in to Google and grant permission. After that, the token is saved locally and you will not be prompted again.
+
+When the script runs, it will ask you to paste a YouTube video URL, display the generated chapters for review, and then ask whether to update the description automatically or print it to the terminal for manual copy-paste.
 
 ---
 
@@ -105,39 +109,19 @@ python youtube_chapter_generator.py
 
 ```
 your-folder/
-├── youtube_chapter_generator.py   ← the script
-├── client_secrets.json            ← downloaded from Google Cloud
-└── youtube_token.json             ← auto-created after first login
+├── youtube_chapter_generator.py   # main script
+├── client_secrets.json            # downloaded from Google Cloud Console
+└── youtube_token.json             # created automatically after first login
 ```
 
 ---
 
 ## Troubleshooting
 
-| Error | Fix |
+| Error | Resolution |
 |---|---|
 | `client_secrets.json not found` | Download OAuth credentials from Google Cloud Console (Step 3c) |
 | `Access Not Configured` | Enable YouTube Data API v3 in your Google Cloud project (Step 3b) |
-| `insufficientPermissions` | Make sure the OAuth scope includes `youtube.force-ssl` — it's hardcoded in the script |
-| `quota exceeded` (YouTube) | YouTube free tier allows 10,000 units/day. Each run uses ~150 units — well within limits |
-| Groq returns bad JSON | Run the script again — temperature 0.3 is stable but occasionally varies |
-
----
-
-## How it works (no n8n needed)
-
-```
-You paste URL
-     ↓
-Extract video ID (regex)
-     ↓
-YouTube API → fetch title + description
-     ↓
-Groq llama-3.3-70b-versatile → generate chapters JSON
-     ↓
-Append chapters to description
-     ↓
-YouTube API → write updated description back
-     ↓
-Done ✅
-```
+| `insufficientPermissions` | The OAuth scope `youtube.force-ssl` is required and is already set in the script — re-authenticate by deleting `youtube_token.json` and running again |
+| `quota exceeded` | YouTube free tier provides 10,000 units per day; each run uses approximately 150 units |
+| Groq returns invalid JSON | Run the script again — output is occasionally malformed at low frequency |
