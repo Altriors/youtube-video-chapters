@@ -150,9 +150,9 @@ Required format:
             raise ValueError("Empty chapters list")
         return chapters
     except (json.JSONDecodeError, ValueError) as e:
-        print(f"\n⚠️  Could not parse LLM output as JSON: {e}")
+        print(f"\n  Could not parse LLM output as JSON: {e}")
         print("Raw output:\n", raw)
-        sys.exit("❌  Chapter generation failed. Try running again.")
+        sys.exit("  Chapter generation failed. Try running again.")
 
 
 def update_video_description(youtube, video_id: str, title: str, category_id: str, new_description: str):
@@ -180,22 +180,22 @@ def main():
     url = input("\nPaste the YouTube video URL: ").strip()
     video_id = extract_video_id(url)
     if not video_id:
-        sys.exit("❌  Could not extract a video ID from that URL. Please check and try again.")
-    print(f"✅  Video ID: {video_id}")
+        sys.exit("  Could not extract a video ID from that URL. Please check and try again.")
+    print(f"  Video ID: {video_id}")
 
     # 2. Authenticate + fetch video details
-    print("\n🔑  Authenticating with YouTube...")
+    print("\n  Authenticating with YouTube...")
     youtube = get_youtube_client()
 
-    print("📥  Fetching video details...")
+    print("  Fetching video details...")
     video = fetch_video_details(youtube, video_id)
-    print(f"📹  Title: {video['title']}")
+    print(f"  Title: {video['title']}")
 
     # 3. Generate chapters via Groq
-    print("\n🤖  Generating chapters with Groq (llama-3.3-70b-versatile)...")
+    print("\n  Generating chapters with Groq (llama-3.3-70b-versatile)...")
     chapters = generate_chapters(video["title"], video["description"])
 
-    print("\n📑  Generated chapters:")
+    print("\n  Generated chapters:")
     for ch in chapters:
         print(f"    {ch['timestamp']}  {ch['title']}")
 
@@ -203,7 +203,7 @@ def main():
     chapter_text = "\n".join(f"{ch['timestamp']} {ch['title']}" for ch in chapters)
     updated_description = (
         video["description"].rstrip()
-        + "\n\n📑 AI-Generated Chapters:\n"
+        + "\n\n AI-Generated Chapters:\n"
         + chapter_text
     )
 
@@ -211,12 +211,12 @@ def main():
     print("\n" + "─" * 40)
     confirm = input("Update the YouTube video description now? (y/n): ").strip().lower()
     if confirm != "y":
-        print("\n📋  Chapters NOT saved to YouTube. Here's the text to paste manually:\n")
+        print("\n  Chapters NOT saved to YouTube. Here's the text to paste manually:\n")
         print(updated_description)
         return
 
     # 6. Write back to YouTube
-    print("\n📤  Updating YouTube description...")
+    print("\n  Updating YouTube description...")
     try:
         update_video_description(
             youtube,
@@ -225,10 +225,10 @@ def main():
             video["categoryId"],
             updated_description,
         )
-        print("✅  Description updated successfully!")
+        print("  Description updated successfully!")
     except Exception as e:
-        print(f"\n⚠️  YouTube API update failed: {e}")
-        print("\n📋  Copy the description below and paste it manually into YouTube Studio:\n")
+        print(f"\n  YouTube API update failed: {e}")
+        print("\n  Copy the description below and paste it manually into YouTube Studio:\n")
         print(updated_description)
 
 
